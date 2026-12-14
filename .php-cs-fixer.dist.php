@@ -3,6 +3,7 @@
 $finder = PhpCsFixer\Finder::create()
     ->in(__DIR__.'/app')
     ->in(__DIR__.'/bootstrap')
+    ->exclude('cache')
     ->in(__DIR__.'/config')
     ->in(__DIR__.'/database')
     ->in(__DIR__.'/routes')

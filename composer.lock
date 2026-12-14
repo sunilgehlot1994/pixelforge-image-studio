@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "583611f4ea0ac86ea1f54bc10ba411d7",
+    "content-hash": "b517219cb4177f8ab902c88563f4dcb4",
     "packages": [
         {
             "name": "brick/math",
@@ -3345,6 +3345,116 @@
                 "source": "https://github.com/ramsey/uuid/tree/4.10.0"
             },
             "time": "2026-11-14T23:23:20+00:00"
+        },
+        {
+            "name": "shamaseen/laravel-files-generator",
+            "version": "1.0.0",
+            "source": {
+                "type": "git",
+                "url": "https://github.com/mshamaseen/laravel-files-generator.git",
+                "reference": "cce39e5d95248f7b21c210a787bf9db57132d9c1"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://api.github.com/repos/mshamaseen/laravel-files-generator/zipball/cce39e5d95248f7b21c210a787bf9db57132d9c1",
+                "reference": "cce39e5d95248f7b21c210a787bf9db57132d9c1",
+                "shasum": ""
+            },
+            "require": {
+                "laravel/framework": "^11.44|^12.2|^13.0",
+                "php": ">=8.3"
+            },
+            "require-dev": {
+                "friendsofphp/php-cs-fixer": "^3.95",
+                "orchestra/testbench": "^9.0|^10.0",
+                "phpunit/phpunit": "^12.0"
+            },
+            "type": "library",
+            "extra": {
+                "laravel": {
+                    "aliases": [],
+                    "providers": [
+                        "Shamaseen\\Generator\\GeneratorServiceProvider"
+                    ]
+                }
+            },
+            "autoload": {
+                "psr-4": {
+                    "Shamaseen\\Generator\\": "src/",
+                    "Shamaseen\\Generator\\Tests\\": "tests/"
+                }
+            },
+            "notification-url": "https://packagist.org/downloads/",
+            "license": [
+                "MIT"
+            ],
+            "authors": [
+                {
+                    "name": "shamaseen",
+                    "email": "m.shamaseen@outlook.com"
+                }
+            ],
+            "description": "Generate any kind of File/s from stubs with only a single command, literally, ANY TYPE.",
+            "support": {
+                "issues": "https://github.com/mshamaseen/laravel-files-generator/issues",
+                "source": "https://github.com/mshamaseen/laravel-files-generator/tree/1.0.0"
+            },
+            "time": "2026-05-23T07:20:50+00:00"
+        },
+        {
+            "name": "shamaseen/laravel-repositories",
+            "version": "4.3.1",
+            "source": {
+                "type": "git",
+                "url": "https://github.com/mshamaseen/laravel-repositories.git",
+                "reference": "934e708be8f0c56a21dab82ac487a81f7e95b207"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://api.github.com/repos/mshamaseen/laravel-repositories/zipball/934e708be8f0c56a21dab82ac487a81f7e95b207",
+                "reference": "934e708be8f0c56a21dab82ac487a81f7e95b207",
+                "shasum": ""
+            },
+            "require": {
+                "laravel/framework": "^13.0",
+                "php": ">=8.3",
+                "shamaseen/laravel-files-generator": "^1.0"
+            },
+            "require-dev": {
+                "orchestra/testbench": "^11.0",
+                "phpunit/phpunit": "^12"
+            },
+            "type": "library",
+            "extra": {
+                "laravel": {
+                    "providers": [
+                        "Shamaseen\\Repository\\RepositoryServiceProvider"
+                    ]
+                }
+            },
+            "autoload": {
+                "psr-4": {
+                    "App\\": "tests/results/app/",
+                    "Shamaseen\\Repository\\": "src/",
+                    "Shamaseen\\Repository\\Tests\\": "tests/"
+                }
+            },
+            "notification-url": "https://packagist.org/downloads/",
+            "license": [
+                "MIT"
+            ],
+            "authors": [
+                {
+                    "name": "Mohammad Shamaseen",
+                    "email": "m.shamaseen@outlook.com"
+                }
+            ],
+            "description": "repository pattern files generator",
+            "support": {
+                "issues": "https://github.com/mshamaseen/laravel-repositories/issues",
+                "source": "https://github.com/mshamaseen/laravel-repositories/tree/4.3.1"
+            },
+            "time": "2026-11-12T17:37:55+00:00"
         },
         {
             "name": "symfony/clock",
@@ -10350,7 +10460,7 @@
     "prefer-stable": true,
     "prefer-lowest": false,
     "platform": {
-        "php": "^8.3"
+        "php": "^8.4.1"
     },
     "platform-dev": {},
     "plugin-api-version": "2.6.0"

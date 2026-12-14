@@ -6,7 +6,8 @@
     "keywords": ["laravel", "framework"],
     "license": "MIT",
     "require": {
-        "php": "^8.3",
+        "php": "^8.4.1",
+        "shamaseen/laravel-repositories": "^4.1",
         "inertiajs/inertia-laravel": "^3.8",
         "laravel/framework": "^13.17",
         "laravel/tinker": "^3.0"
@@ -57,11 +58,15 @@
         "analyse": "phpstan analyse --debug --no-progress",
         "refactor:check": "rector process --dry-run --debug",
         "quality": [
+            "@ci:style",
+            "@ci:tests"
+        ],
+        "ci:style": [
             "@format:check",
             "@analyse",
-            "@refactor:check",
-            "@test"
+            "@refactor:check"
         ],
+        "ci:tests": "@test",
         "post-autoload-dump": [
             "Illuminate\\Foundation\\ComposerScripts::postAutoloadDump",
             "@php artisan package:discover --ansi"

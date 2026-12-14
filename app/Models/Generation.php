@@ -3,9 +3,9 @@
 namespace App\Models;
 
 use App\Services\Money;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Str;
+use Shamaseen\Repository\Utility\Model;
 
 class Generation extends Model
 {

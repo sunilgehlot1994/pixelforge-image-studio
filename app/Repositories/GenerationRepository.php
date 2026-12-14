@@ -5,14 +5,40 @@ namespace App\Repositories;
 use App\Models\Generation;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Collection;
+use Shamaseen\Repository\Utility\AbstractRepository;
 
-interface GenerationRepository
+/**
+ * @extends AbstractRepository<Generation>
+ */
+class GenerationRepository extends AbstractRepository
 {
-    /** @return Collection<int, Generation> */
-    public function recentForUser(User $user, int $limit = 30): Collection;
+    public function getModelClass(): string
+    {
+        return Generation::class;
+    }
 
-    /** @param array<string, mixed> $attributes */
-    public function firstOrCreate(string $id, array $attributes): Generation;
+    /**
+     * @return Collection<int, Generation>
+     */
+    public function recentForUser(User $user, int $limit = 30): Collection
+    {
+        return Generation::query()
+            ->where('user_id', $user->getKey())
+            ->latest()
+            ->limit($limit)
+            ->get();
+    }
 
-    public function findForUpdate(string $id): ?Generation;
+    /**
+     * @param array<string, mixed> $attributes
+     */
+    public function firstOrCreate(string $id, array $attributes): Generation
+    {
+        return Generation::query()->firstOrCreate(['id' => $id], $attributes);
+    }
+
+    public function findForUpdate(string $id): ?Generation
+    {
+        return Generation::query()->whereKey($id)->lockForUpdate()->first();
+    }
 }

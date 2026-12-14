@@ -19,6 +19,7 @@ A Laravel 13, Vue 3, and Inertia application for the PromptEdit Senior Product E
 | --- | --- |
 | `laravel/framework` | Routing, validation, Eloquent, migrations, sessions, queues, HTTP client, and the application container. |
 | `inertiajs/inertia-laravel` | Connects Laravel routes/controllers to the Vue single-page interface. |
+| `shamaseen/laravel-repositories` | Provides the repository base used to keep generation queries and persistence behind a domain repository. |
 | `vue` and `@inertiajs/vue3` | Reactive studio UI and Inertia page rendering. |
 | `tailwindcss` and `@tailwindcss/vite` | Utility styling integrated into the Vite frontend build. |
 | `laravel-vite-plugin`, `vite`, `@vitejs/plugin-vue` | Development server and production asset compilation. |
@@ -46,13 +47,13 @@ Exact dependency versions are recorded in `composer.lock` and `package-lock.json
 
 The code follows Laravel's standard application layout: request handling is in `app/Http`, persistence models in `app/Models`, service integrations and money logic in `app/Services`, database migrations in `database`, and route declarations in `routes`.
 
-Generation persistence is behind `App\Repositories\GenerationRepository`, with `EloquentGenerationRepository` as its implementation. The controller and webhook handler depend on the repository contract for the generation reads and writes they share. This gives the persistence boundary a clear home and makes it replaceable or mockable without wrapping every Eloquent operation. Laravel's own structure guide allows applications to organize classes as needed; it does not require a repository layer. The repository is used here because generation state is updated through both HTTP requests and asynchronous webhooks.
+Generation persistence is handled by `App\Repositories\GenerationRepository`, which extends the package's `AbstractRepository<TModel>` base and declares `getModelClass()` for its Eloquent model. It owns the generation queries shared by the studio and webhook handlers. `Generation` uses the matching criteriable model base. Laravel's own structure guide allows applications to organize classes as needed; it does not require a repository layer. The repository is useful here because generation state is updated through both HTTP requests and asynchronous webhooks.
 
 See [Laravel directory structure](https://laravel.com/docs/13.x/structure) and [Laravel testing](https://laravel.com/docs/13.x/testing).
 
 ## Requirements
 
-- PHP 8.3 or newer with SQLite or PostgreSQL support.
+- PHP 8.4.1 or newer with SQLite or PostgreSQL support. PHP 8.4 is used by CI and is required by the locked Symfony 8.2 dependencies.
 - Composer 2.
 - Node.js 20.19+ or 22.13+ and npm (`@laravel/multiplex` needs 22.13+ for `php artisan dev`).
 - A Pixelforge account and API key.
@@ -92,7 +93,7 @@ npm run build
 
 To apply PHP-CS-Fixer formatting locally, run `composer format`. To run all PHP checks together, run `composer quality`.
 
-GitHub Actions runs these checks on pull requests targeting `main` and on pushes to `main`. PHP checks use PHP 8.3 and SQLite; the frontend job installs the locked npm dependencies and builds production assets. CI does not need Pixelforge credentials because tests use the local test environment.
+GitHub Actions runs separate PHP quality, PHPUnit, and frontend jobs on pull requests targeting `main` and on pushes to `main`. PHP jobs use PHP 8.4 and SQLite; the frontend job installs the locked npm dependencies and builds production assets. CI does not need Pixelforge credentials because tests use the local test environment.
 
 Tests are organized into `tests/Unit` for isolated calculations and `tests/Feature` for flows that use Laravel's HTTP, database, and framework services. Laravel recommends favoring feature tests for confidence across cooperating components.
 
