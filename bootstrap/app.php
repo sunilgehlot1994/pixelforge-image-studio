@@ -13,6 +13,9 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        // Railway terminates TLS at its proxy and forwards the original scheme
+        // in X-Forwarded-Proto. Trust it so Laravel generates HTTPS asset URLs.
+        $middleware->trustProxies(at: '*');
         $middleware->web(append: [HandleInertiaRequests::class]);
         $middleware->validateCsrfTokens(except: ['webhooks/pixelforge']);
     })
