@@ -29,7 +29,7 @@ final class Money
         $whole = intdiv($amount, 10 ** $scale);
         $fraction = str_pad((string) ($amount % (10 ** $scale)), $scale, '0', STR_PAD_LEFT);
 
-        return $whole.'.'.$fraction;
+        return $whole . '.' . $fraction;
     }
 
     public static function providerNanos(array $usage, array $rates): int

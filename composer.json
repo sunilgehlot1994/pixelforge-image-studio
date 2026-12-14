@@ -6,19 +6,23 @@
     "keywords": ["laravel", "framework"],
     "license": "MIT",
     "require": {
-        "php": "^8.3",
+        "php": "^8.4.1",
+        "shamaseen/laravel-repositories": "^4.1",
         "inertiajs/inertia-laravel": "^3.8",
         "laravel/framework": "^13.17",
         "laravel/tinker": "^3.0"
     },
     "require-dev": {
+        "driftingly/rector-laravel": "^2.7",
         "fakerphp/faker": "^1.23",
+        "friendsofphp/php-cs-fixer": "^3.95",
+        "larastan/larastan": "^3",
         "laravel/pail": "^1.2.5",
         "laravel/pao": "^1.0.6",
-        "laravel/pint": "^1.27",
         "mockery/mockery": "^1.6",
         "nunomaduro/collision": "^8.6",
-        "phpunit/phpunit": "^12.5.12"
+        "phpunit/phpunit": "^12.5.12",
+        "rector/rector": "^2"
     },
     "autoload": {
         "psr-4": {
@@ -49,6 +53,20 @@
             "@php artisan config:clear --ansi @no_additional_args",
             "@php artisan test"
         ],
+        "format": "php-cs-fixer fix --sequential --diff",
+        "format:check": "php-cs-fixer fix --sequential --dry-run --diff",
+        "analyse": "phpstan analyse --debug --no-progress",
+        "refactor:check": "rector process --dry-run --debug",
+        "quality": [
+            "@ci:style",
+            "@ci:tests"
+        ],
+        "ci:style": [
+            "@format:check",
+            "@analyse",
+            "@refactor:check"
+        ],
+        "ci:tests": "@test",
         "post-autoload-dump": [
             "Illuminate\\Foundation\\ComposerScripts::postAutoloadDump",
             "@php artisan package:discover --ansi"

@@ -4,8 +4,10 @@ namespace App\Http\Controllers;
 
 use App\Models\Generation;
 use App\Models\PixelforgeEvent;
+use App\Repositories\GenerationRepository;
 use App\Services\Money;
 use App\Services\PixelforgeClient;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\RequestException;
 use Illuminate\Http\RedirectResponse;
@@ -16,7 +18,7 @@ use Inertia\Response;
 
 class GenerationController
 {
-    public function index(Request $request, PixelforgeClient $client): Response
+    public function index(Request $request, PixelforgeClient $client, GenerationRepository $generations): Response
     {
         $pricing = null;
         try {
@@ -24,12 +26,12 @@ class GenerationController
         } catch (\Throwable $e) {
             report($e);
         }
-        $items = $request->user()->generations()->latest()->limit(30)->get();
+        $items = $generations->recentForUser($request->user());
         foreach ($items as $item) {
             if (! $item->provider_id || in_array($item->status, ['succeeded', 'failed'], true)) {
                 continue;
             }
-            if ($item->last_polled_at && $item->last_polled_at->gt(now()->subSeconds(15))) {
+            if ($item->last_polled_at && \Illuminate\Support\Facades\Date::parse($item->last_polled_at)->gt(now()->subSeconds(15))) {
                 continue;
             }
             $item->update(['last_polled_at' => now()]);
@@ -42,11 +44,11 @@ class GenerationController
 
         return Inertia::render('Studio', [
             'pricing' => $pricing,
-            'generations' => $items->map(fn ($g) => $this->present($g)),
+            'generations' => $items->map(fn($g) => $this->present($g)),
         ]);
     }
 
-    public function store(Request $request, PixelforgeClient $client): RedirectResponse
+    public function store(Request $request, PixelforgeClient $client, GenerationRepository $generations): RedirectResponse
     {
         $data = $request->validate([
             'prompt' => ['required', 'string', 'max:4000'],
@@ -70,14 +72,11 @@ class GenerationController
             'reasoning_tokens' => (int) ceil(((int) $reasoning['min'] + (int) $reasoning['max']) / 2),
         ];
         $estimate = Money::providerNanos($usageEstimate, $rates);
-        $generation = Generation::firstOrCreate(
-            ['id' => $data['request_key']],
-            [
-                'user_id' => $request->user()->id,
-                'status' => 'submitting', 'prompt' => $data['prompt'], 'size' => $data['size'], 'quality' => $data['quality'],
-                'reference_images' => $data['reference_images'] ?? [], 'rates' => $rates, 'estimated_provider_nanos' => $estimate,
-            ]
-        );
+        $generation = $generations->firstOrCreate($data['request_key'], [
+            'user_id' => $request->user()->id,
+            'status' => 'submitting', 'prompt' => $data['prompt'], 'size' => $data['size'], 'quality' => $data['quality'],
+            'reference_images' => $data['reference_images'] ?? [], 'rates' => $rates, 'estimated_provider_nanos' => $estimate,
+        ]);
         if ($generation->user_id !== $request->user()->id) {
             abort(409, 'This request key has already been used.');
         }
@@ -98,15 +97,18 @@ class GenerationController
                 'prompt' => $data['prompt'], 'size' => $data['size'], 'quality' => $data['quality'],
                 'reference_images' => $data['reference_images'] ?? [], 'metadata' => ['local_generation_id' => $generation->id],
             ], $generation->id);
-            DB::transaction(function () use ($generation, $response) {
-                $locked = Generation::whereKey($generation->id)->lockForUpdate()->first();
+            DB::transaction(function () use ($generation, $response, $generations) {
+                $locked = $generations->findForUpdate($generation->id);
+                if (! $locked) {
+                    throw new ModelNotFoundException();
+                }
                 $locked->provider_id = $response['id'];
                 if ($locked->status === 'submitting') {
                     $locked->status = $response['status'];
                 }
                 $locked->save();
                 PixelforgeEvent::whereNull('processed_at')->where('payload->data->object->metadata->local_generation_id', $generation->id)
-                    ->get()->each(fn ($event) => app(PixelforgeWebhookController::class)->apply($event));
+                    ->get()->each(fn($event) => resolve(PixelforgeWebhookController::class)->apply($event, $generations));
             });
         } catch (ConnectionException $e) {
             report($e);
@@ -123,7 +125,7 @@ class GenerationController
                 ]);
             }
 
-            $retryAfter = (int) $e->response->header('Retry-After', 0);
+            $retryAfter = (int) $e->response->header('Retry-After');
             if ($code === 'overloaded' && $retryAfter === 0) {
                 $retryAfter = 2;
             }
