@@ -39,9 +39,9 @@ class HandleInertiaRequests extends Middleware
             ...parent::share($request),
             'auth' => ['user' => $request->user()?->only('id', 'name', 'email')],
             'flash' => [
-                'error' => fn () => $request->session()->get('error'),
-                'retry_same_key' => fn () => $request->session()->get('retry_same_key', false),
-                'retry_after' => fn () => $request->session()->get('retry_after', 0),
+                'error' => fn() => $request->session()->get('error'),
+                'retry_same_key' => fn() => $request->session()->get('retry_same_key', false),
+                'retry_after' => fn() => $request->session()->get('retry_after', 0),
             ],
         ];
     }

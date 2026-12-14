@@ -26,7 +26,7 @@ class Generation extends Model
 
     protected static function booted(): void
     {
-        static::creating(fn (self $generation) => $generation->id ??= (string) Str::uuid());
+        static::creating(fn(self $generation) => $generation->id ??= (string) Str::uuid());
     }
 
     public function user(): BelongsTo
@@ -34,17 +34,17 @@ class Generation extends Model
         return $this->belongsTo(User::class);
     }
 
-    public function getProviderCostAttribute(): ?string
+    protected function getProviderCostAttribute(): ?string
     {
         return $this->provider_cost_nanos === null ? null : Money::formatNanos($this->provider_cost_nanos);
     }
 
-    public function getUserChargeAttribute(): ?string
+    protected function getUserChargeAttribute(): ?string
     {
         return $this->user_charge_picos === null ? null : Money::formatPicos($this->user_charge_picos);
     }
 
-    public function getEstimatedChargeAttribute(): string
+    protected function getEstimatedChargeAttribute(): string
     {
         return Money::formatPicos($this->estimated_provider_nanos * 125);
     }

@@ -16,8 +16,10 @@ use Illuminate\Notifications\Notifiable;
 class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
-    use HasFactory, Notifiable;
+    use HasFactory;
+    use Notifiable;
 
+    /** @return HasMany<Generation, $this> */
     public function generations(): HasMany
     {
         return $this->hasMany(Generation::class);

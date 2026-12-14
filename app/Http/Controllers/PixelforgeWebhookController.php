@@ -2,8 +2,8 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Generation;
 use App\Models\PixelforgeEvent;
+use App\Repositories\GenerationRepository;
 use App\Services\Money;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\DB;
 
 class PixelforgeWebhookController
 {
-    public function __invoke(Request $request): Response
+    public function __invoke(Request $request, GenerationRepository $generations): Response
     {
         $raw = $request->getContent();
         $parts = [];
@@ -20,7 +20,7 @@ class PixelforgeWebhookController
             $parts[$key] = $value;
         }
         $time = (int) ($parts['t'] ?? 0);
-        $expected = hash_hmac('sha256', $time.'.'.$raw, (string) config('services.pixelforge.webhook_secret'));
+        $expected = hash_hmac('sha256', $time . '.' . $raw, (string) config('services.pixelforge.webhook_secret'));
         if (! config('services.pixelforge.webhook_secret') || ! $time || abs(time() - $time) > 300 || ! hash_equals($expected, $parts['v1'] ?? '')) {
             return response('Invalid signature', 400);
         }
@@ -28,19 +28,19 @@ class PixelforgeWebhookController
         if (! is_array($payload) || empty($payload['id']) || empty($payload['type'])) {
             return response('Invalid event', 400);
         }
-        DB::transaction(function () use ($payload) {
+        DB::transaction(function () use ($payload, $generations) {
             $inserted = DB::table('pixelforge_events')->insertOrIgnore([
                 'event_id' => $payload['id'], 'payload' => json_encode($payload), 'created_at' => now(), 'updated_at' => now(),
             ]);
             if ($inserted) {
-                $this->apply(PixelforgeEvent::find($payload['id']));
+                $this->apply(PixelforgeEvent::find($payload['id']), $generations);
             }
         });
 
         return response()->noContent();
     }
 
-    public function apply(?PixelforgeEvent $event): void
+    public function apply(?PixelforgeEvent $event, GenerationRepository $generations): void
     {
         if (! $event || $event->processed_at) {
             return;
@@ -51,7 +51,7 @@ class PixelforgeWebhookController
         if (! $localId) {
             return;
         }
-        $generation = Generation::whereKey($localId)->lockForUpdate()->first();
+        $generation = $generations->findForUpdate($localId);
         if (! $generation) {
             return;
         }

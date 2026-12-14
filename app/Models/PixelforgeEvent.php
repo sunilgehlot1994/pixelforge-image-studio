@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 
+/** @property array<string, mixed> $payload */
 class PixelforgeEvent extends Model
 {
     protected $primaryKey = 'event_id';

@@ -26,6 +26,6 @@ class PixelforgeClient
 
     public function retrieve(string $id): array
     {
-        return $this->request()->get('generations/'.$id)->throw()->json();
+        return $this->request()->get('generations/' . $id)->throw()->json();
     }
 }

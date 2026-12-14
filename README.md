@@ -1,10 +1,63 @@
 # Framecraft · Pixelforge image studio
 
-A small Laravel, Vue, and Inertia app for the PromptEdit Senior Product Engineer assessment. It lets signed-in users submit image generations to Pixelforge, see live status, and review the estimate and final charge.
+A Laravel 13, Vue 3, and Inertia application for the PromptEdit Senior Product Engineer assessment. Signed-in users can submit image generations to Pixelforge, watch status updates, and compare estimated and final charges.
+
+## What the app does
+
+- Authenticated studio for prompt, size, quality, and up to four reference image URLs.
+- Pixelforge pricing lookup and per-request price snapshots.
+- Exact integer-based estimates and final charges. Provider rates are dollar strings converted to integer nanodollars; the 25% markup is represented in integer picodollars. No floating-point arithmetic is used for money.
+- UUID-based idempotent submissions, async generation history, webhook updates, duplicate event handling, and status polling fallback.
+- HMAC-SHA256 webhook verification over the raw request body with a five-minute timestamp window.
+- Terminal generation states cannot be reverted by delayed webhook events; failed jobs receive no charge.
+
+## Stack and installed packages
+
+### Application dependencies
+
+| Package | Why it is used |
+| --- | --- |
+| `laravel/framework` | Routing, validation, Eloquent, migrations, sessions, queues, HTTP client, and the application container. |
+| `inertiajs/inertia-laravel` | Connects Laravel routes/controllers to the Vue single-page interface. |
+| `vue` and `@inertiajs/vue3` | Reactive studio UI and Inertia page rendering. |
+| `tailwindcss` and `@tailwindcss/vite` | Utility styling integrated into the Vite frontend build. |
+| `laravel-vite-plugin`, `vite`, `@vitejs/plugin-vue` | Development server and production asset compilation. |
+| `concurrently` | Fallback process runner used by Laravel's `artisan dev` command on Windows. |
+| `@laravel/multiplex` (optional) | Laravel's terminal multiplexer for `artisan dev` on macOS/Linux, with separate, searchable output. It requires Node.js 22.13+. |
+| `laravel/tinker` | Interactive Laravel shell for local development. |
+
+### Development and quality dependencies
+
+| Package | Why it is used |
+| --- | --- |
+| `phpunit/phpunit` | Unit and feature tests; Laravel's test runner uses PHPUnit. |
+| `friendsofphp/php-cs-fixer` | Applies and checks a consistent PHP coding style. It replaces Pint here so the project has one formatter. |
+| `larastan/larastan` | PHPStan analysis with Laravel-aware types and framework integration. |
+| `rector/rector` | Automated PHP refactoring and modernization checks. |
+| `driftingly/rector-laravel` | Laravel-specific Rector rules. |
+| `fakerphp/faker` and `mockery/mockery` | Test data generation and mock objects. |
+| `nunomaduro/collision` | Readable CLI error output for Artisan and tests. |
+| `laravel/pail` | Local log tailing. |
+| `laravel/pao` | Makes PHPUnit, PHPStan, Rector, and Artisan output more concise in supported agent environments. |
+
+Exact dependency versions are recorded in `composer.lock` and `package-lock.json`.
+
+## Application structure
+
+The code follows Laravel's standard application layout: request handling is in `app/Http`, persistence models in `app/Models`, service integrations and money logic in `app/Services`, database migrations in `database`, and route declarations in `routes`.
+
+Generation persistence is behind `App\Repositories\GenerationRepository`, with `EloquentGenerationRepository` as its implementation. The controller and webhook handler depend on the repository contract for the generation reads and writes they share. This gives the persistence boundary a clear home and makes it replaceable or mockable without wrapping every Eloquent operation. Laravel's own structure guide allows applications to organize classes as needed; it does not require a repository layer. The repository is used here because generation state is updated through both HTTP requests and asynchronous webhooks.
+
+See [Laravel directory structure](https://laravel.com/docs/13.x/structure) and [Laravel testing](https://laravel.com/docs/13.x/testing).
+
+## Requirements
+
+- PHP 8.3 or newer with SQLite or PostgreSQL support.
+- Composer 2.
+- Node.js 20.19+ or 22.13+ and npm (`@laravel/multiplex` needs 22.13+ for `php artisan dev`).
+- A Pixelforge account and API key.
 
 ## Local setup
-
-Requirements: PHP 8.3+, Composer, Node.js 20+, and a database (SQLite works locally; PostgreSQL is recommended for deployment).
 
 ```sh
 composer install
@@ -15,29 +68,38 @@ php artisan migrate
 npm run dev
 ```
 
-Set `PIXELFORGE_API_KEY` and `PIXELFORGE_WEBHOOK_SECRET` in `.env`. Create one Pixelforge key for local development and a different one for the deployed app. Never commit `.env` or provider secrets.
-
-Run the Laravel server in another terminal:
+In a second terminal, start Laravel:
 
 ```sh
 php artisan serve
 ```
 
-Pixelforge requires a public webhook URL. Expose the local server through a tunnel and set that URL in the Pixelforge dashboard to `https://YOUR-TUNNEL/webhooks/pixelforge`. For the deployed app, use `https://YOUR-DOMAIN/webhooks/pixelforge`.
+Set `PIXELFORGE_API_KEY` and `PIXELFORGE_WEBHOOK_SECRET` in `.env`. Keep `.env` private and never commit provider credentials. Use a separate Pixelforge key for local development and deployment.
 
-## Money and event handling
+Pixelforge needs a publicly reachable webhook. Expose the local server through a secure tunnel and configure the Pixelforge key's webhook URL as `https://YOUR-TUNNEL/webhooks/pixelforge`. For deployment, use `https://YOUR-DOMAIN/webhooks/pixelforge`.
 
-- Provider rates are fetched from Pixelforge and saved with each generation.
-- Provider costs use integer nanodollars; the 25% markup is represented as integer picodollars so the multiplier stays exact.
-- Estimates use the published text-token variance and the midpoint of the quality's reasoning range. Final charges use actual token usage.
-- Failed generations receive a zero charge.
-- Provider submissions use a UUID as the Pixelforge idempotency key and as local metadata, including when a webhook arrives before the create request returns.
-- Webhook signatures are checked against the raw body and a five-minute timestamp window. Event IDs are unique, and terminal statuses cannot regress.
+## Quality checks and tests
+
+Run the same PHP checks used in GitHub Actions:
+
+```sh
+composer format:check
+composer analyse
+composer refactor:check
+composer test
+npm run build
+```
+
+To apply PHP-CS-Fixer formatting locally, run `composer format`. To run all PHP checks together, run `composer quality`.
+
+GitHub Actions runs these checks on pull requests targeting `main` and on pushes to `main`. PHP checks use PHP 8.3 and SQLite; the frontend job installs the locked npm dependencies and builds production assets. CI does not need Pixelforge credentials because tests use the local test environment.
+
+Tests are organized into `tests/Unit` for isolated calculations and `tests/Feature` for flows that use Laravel's HTTP, database, and framework services. Laravel recommends favoring feature tests for confidence across cooperating components.
 
 ## Assessment scenarios
 
-Try Pixelforge prompts containing `[succeed]`, `[fail]`, `[slow]`, and `[duplicate]`. The provider also documents `[blocked]` and `[overloaded]` for submission rejection handling.
+Try prompts containing `[succeed]`, `[fail]`, `[slow]`, and `[duplicate]`. Pixelforge also documents `[blocked]` and `[overloaded]` for rejection handling.
 
 ## Deployment
 
-Configure the app environment, PostgreSQL connection, app key, Pixelforge API key, and webhook secret. Run migrations during deploy and serve the Laravel app with its frontend assets built using `npm run build`. Ensure the public URL uses HTTPS.
+Configure `APP_KEY`, a PostgreSQL connection, the Pixelforge API key, and webhook secret in the host's secret manager. Build frontend assets with `npm ci && npm run build`, run `php artisan migrate --force` during release, and serve the app over HTTPS. Configure the deployed Pixelforge key to send webhooks to the public `/webhooks/pixelforge` route.
