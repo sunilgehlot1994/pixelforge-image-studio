@@ -41,7 +41,7 @@ final class PixelforgeScenarioTest extends TestCase
         $this->submit($prompt)->assertSessionHas('retry_after', $retryAfter);
 
         $generation = Generation::firstOrFail();
-        self::assertSame('failed', $generation->status);
+        self::assertSame('failed', $generation->status->value);
         self::assertSame($code, $generation->error_code);
         self::assertSame(0, $generation->provider_cost_nanos);
         self::assertSame(0, $generation->user_charge_picos);
@@ -54,16 +54,16 @@ final class PixelforgeScenarioTest extends TestCase
         $this->submit('[slow] A mountain')->assertRedirect('/studio');
         $generation = Generation::firstOrFail();
         $this->assertPromptSent('[slow] A mountain');
-        self::assertSame('queued', $generation->status);
+        self::assertSame('queued', $generation->status->value);
 
         $this->event($generation, 'evt_processing', 'processing')->assertNoContent();
         $generation->refresh();
-        self::assertSame('processing', $generation->status);
+        self::assertSame('processing', $generation->status->value);
         self::assertNull($generation->user_charge_picos);
 
         $this->event($generation, 'evt_complete', 'succeeded')->assertNoContent();
         $generation->refresh();
-        self::assertSame('succeeded', $generation->status);
+        self::assertSame('succeeded', $generation->status->value);
         self::assertSame(150, $generation->provider_cost_nanos);
         self::assertSame(18_750, $generation->user_charge_picos);
     }
@@ -77,7 +77,7 @@ final class PixelforgeScenarioTest extends TestCase
 
         $this->event($generation, 'evt_failed', 'failed')->assertNoContent();
         $generation->refresh();
-        self::assertSame('failed', $generation->status);
+        self::assertSame('failed', $generation->status->value);
         self::assertSame(0, $generation->provider_cost_nanos);
         self::assertSame(0, $generation->user_charge_picos);
         self::assertSame('generation_failed', $generation->error_code);
@@ -95,7 +95,7 @@ final class PixelforgeScenarioTest extends TestCase
         $this->event($generation, 'evt_late_processing', 'processing')->assertNoContent();
 
         $generation->refresh();
-        self::assertSame('succeeded', $generation->status);
+        self::assertSame('succeeded', $generation->status->value);
         self::assertSame(150, $generation->provider_cost_nanos);
         self::assertSame(18_750, $generation->user_charge_picos);
         self::assertSame(2, PixelforgeEvent::count());

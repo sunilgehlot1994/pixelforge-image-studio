@@ -57,7 +57,7 @@ class PixelforgeWebhookController
         }
         $status = $item['status'] ?? null;
         if (in_array($status, ['succeeded', 'failed'], true)) {
-            if (! in_array($generation->status, ['succeeded', 'failed'], true)) {
+            if (! $generation->status->isTerminal()) {
                 $fields = ['status' => $status, 'completed_at' => $item['completed_at'] ?? now(), 'provider_id' => $item['id'] ?? $generation->provider_id];
                 if ($status === 'succeeded') {
                     $usage = $item['usage'] ?? [];
@@ -76,7 +76,7 @@ class PixelforgeWebhookController
                 }
                 $generation->update($fields);
             }
-        } elseif ($status === 'processing' && in_array($generation->status, ['submitting', 'queued'], true)) {
+        } elseif ($status === 'processing' && $generation->status->canStartProcessing()) {
             $generation->update(['provider_id' => $item['id'] ?? $generation->provider_id, 'status' => 'processing']);
         }
         $event->update(['generation_id' => $generation->id, 'processed_at' => now()]);

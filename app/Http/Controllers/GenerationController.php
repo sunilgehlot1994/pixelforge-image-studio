@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\GenerationStatus;
 use App\Models\Generation;
 use App\Models\PixelforgeEvent;
 use App\Repositories\GenerationRepository;
@@ -10,6 +11,7 @@ use App\Services\PixelforgeClient;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\RequestException;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -26,9 +28,14 @@ class GenerationController
         } catch (\Throwable $e) {
             report($e);
         }
-        $items = $generations->recentForUser($request->user());
+        $requestedStatus = $request->query('status');
+        $filter = is_string($requestedStatus) ? GenerationStatus::tryFrom($requestedStatus) : null;
+        if ($filter === GenerationStatus::Submitting) {
+            $filter = GenerationStatus::Queued;
+        }
+        $items = $generations->pageForUser($request->user(), $filter, max(1, $request->integer('page', 1)));
         foreach ($items as $item) {
-            if (! $item->provider_id || in_array($item->status, ['succeeded', 'failed'], true)) {
+            if (! $item->provider_id || $item->status->isTerminal()) {
                 continue;
             }
             if ($item->last_polled_at && \Illuminate\Support\Facades\Date::parse($item->last_polled_at)->gt(now()->subSeconds(15))) {
@@ -44,7 +51,14 @@ class GenerationController
 
         return Inertia::render('Studio', [
             'pricing' => $pricing,
-            'generations' => $items->map(fn($g) => $this->present($g)),
+            'statusFilters' => GenerationStatus::filterValues(),
+            'generations' => $items->getCollection()->map(fn($g) => $this->present($g))->values(),
+            'selectedStatus' => $filter ? $filter->value : 'all',
+            'pagination' => [
+                'current_page' => $items->currentPage(),
+                'last_page' => $items->lastPage(),
+                'total' => $items->total(),
+            ],
         ]);
     }
 
@@ -85,10 +99,10 @@ class GenerationController
             'idempotency_key_reused', 'rate_limit_exceeded', 'concurrency_limit_exceeded',
             'daily_limit_exceeded', 'overloaded',
         ];
-        if ($generation->status === 'failed' && ! $generation->provider_id && in_array($generation->error_code, $rejectedCodes, true)) {
+        if ($generation->status === GenerationStatus::Failed && ! $generation->provider_id && in_array($generation->error_code, $rejectedCodes, true)) {
             $generation->update(['status' => 'submitting', 'error_code' => null, 'error_message' => null]);
         }
-        if ($generation->provider_id || $generation->status !== 'submitting') {
+        if ($generation->provider_id || $generation->status !== GenerationStatus::Submitting) {
             return redirect('/studio');
         }
 
@@ -103,7 +117,7 @@ class GenerationController
                     throw new ModelNotFoundException();
                 }
                 $locked->provider_id = $response['id'];
-                if ($locked->status === 'submitting') {
+                if ($locked->status === GenerationStatus::Submitting) {
                     $locked->status = $response['status'];
                 }
                 $locked->save();
@@ -144,11 +158,36 @@ class GenerationController
         return redirect('/studio');
     }
 
+    public function show(Request $request, string $id, PixelforgeClient $client): JsonResponse
+    {
+        $generation = Generation::query()->where('user_id', $request->user()->id)->findOrFail($id);
+
+        if ($generation->status === GenerationStatus::Succeeded && $generation->provider_id) {
+            try {
+                $snapshot = $client->retrieve($generation->provider_id);
+                if (($snapshot['id'] ?? null) === $generation->provider_id && ($snapshot['status'] ?? null) === 'succeeded') {
+                    $generation->update([
+                        'image_url' => $snapshot['image_url'] ?? $generation->image_url,
+                        'image_url_expires_at' => $snapshot['image_url_expires_at'] ?? $generation->image_url_expires_at,
+                    ]);
+                }
+            } catch (\Throwable $e) {
+                report($e);
+            }
+        }
+
+        return response()->json($this->present($generation));
+    }
+
     private function present(Generation $g): array
     {
         return [
             'id' => $g->id, 'prompt' => $g->prompt, 'size' => $g->size, 'quality' => $g->quality,
-            'status' => $g->status, 'image_url' => $g->image_url,
+            'status' => $g->status->value, 'image_url' => $g->image_url,
+            'provider_id' => $g->provider_id, 'reference_images' => $g->reference_images ?? [],
+            'usage' => $g->usage, 'rates' => $g->rates, 'error_code' => $g->error_code,
+            'image_url_expires_at' => $g->image_url_expires_at?->toIso8601String(),
+            'completed_at' => $g->completed_at?->toIso8601String(),
             'estimated_charge' => $g->estimated_charge, 'provider_cost' => $g->provider_cost,
             'user_charge' => $g->user_charge, 'error_message' => $g->error_message,
             'created_at' => $g->created_at->toIso8601String(),
@@ -159,10 +198,10 @@ class GenerationController
     {
         $generation->refresh();
         $status = $item['status'] ?? null;
-        if (in_array($generation->status, ['succeeded', 'failed'], true)) {
+        if ($generation->status->isTerminal()) {
             return;
         }
-        if ($status === 'processing' && in_array($generation->status, ['submitting', 'queued'], true)) {
+        if ($status === 'processing' && $generation->status->canStartProcessing()) {
             $generation->update(['status' => 'processing']);
 
             return;

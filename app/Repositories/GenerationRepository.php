@@ -2,9 +2,11 @@
 
 namespace App\Repositories;
 
+use App\Enums\GenerationStatus;
 use App\Models\Generation;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Shamaseen\Repository\Utility\AbstractRepository;
 
 /**
@@ -27,6 +29,20 @@ class GenerationRepository extends AbstractRepository
             ->latest()
             ->limit($limit)
             ->get();
+    }
+
+    /** @return LengthAwarePaginator<int, Generation> */
+    public function pageForUser(User $user, ?GenerationStatus $status, int $page): LengthAwarePaginator
+    {
+        $query = Generation::query()->where('user_id', $user->getKey())->latest()->orderByDesc('id');
+
+        if ($status === GenerationStatus::Queued) {
+            $query->whereIn('status', [GenerationStatus::Queued->value, GenerationStatus::Submitting->value]);
+        } elseif ($status) {
+            $query->where('status', $status->value);
+        }
+
+        return $query->paginate(30, ['*'], 'page', $page);
     }
 
     /**

@@ -1,8 +1,8 @@
 <script setup>
-import { computed, ref, watch } from 'vue';
+import { computed, nextTick, ref, watch } from 'vue';
 import { router, usePage, usePoll } from '@inertiajs/vue3';
 
-const props = defineProps({ pricing: Object, generations: Array });
+const props = defineProps({ pricing: Object, generations: Array, statusFilters: Array, selectedStatus: String, pagination: Object });
 const page = usePage();
 const prompt = ref('');
 const size = ref('1024x1024');
@@ -44,8 +44,91 @@ const estimate = computed(() => {
 
 const generations = computed(() => props.generations || []);
 const pending = computed(() => generations.value.some(g => ['submitting', 'queued', 'processing'].includes(g.status)));
-const poll = usePoll(6000, { only: ['generations'], preserveScroll: true }, { autoStart: false });
+const poll = usePoll(6000, { only: ['generations', 'pagination'], preserveScroll: true }, { autoStart: false });
 watch(pending, (hasPending) => hasPending ? poll.start() : poll.stop(), { immediate: true });
+
+const filter = computed(() => props.selectedStatus || 'all');
+const filters = computed(() => ['all', ...(props.statusFilters || [])]);
+const filteredGenerations = generations;
+
+function browse(status, page = 1) {
+    router.get('/studio', { ...(status !== 'all' ? { status } : {}), ...(page > 1 ? { page } : {}) }, {
+        only: ['generations', 'selectedStatus', 'pagination'],
+        preserveState: true,
+        preserveScroll: true,
+        replace: true,
+    });
+}
+
+const detail = ref(null);
+const detailDialog = ref(null);
+const detailLoading = ref(false);
+const detailWarning = ref('');
+const copied = ref(false);
+const refreshedImages = ref({});
+let detailRequest = 0;
+
+async function openDetail(item) {
+    const request = ++detailRequest;
+    detail.value = item;
+    detailWarning.value = '';
+    copied.value = false;
+    detailLoading.value = true;
+    await nextTick();
+    detailDialog.value?.showModal();
+    try {
+        const response = await fetch(`/generations/${encodeURIComponent(item.id)}`, {
+            headers: { Accept: 'application/json' },
+            credentials: 'same-origin',
+        });
+        if (!response.ok) throw new Error('Details unavailable');
+        const data = await response.json();
+        if (request === detailRequest) {
+            detail.value = data;
+            if (data.image_url) refreshedImages.value = { ...refreshedImages.value, [data.id]: data.image_url };
+        }
+    } catch {
+        if (request === detailRequest) detailWarning.value = 'Could not refresh details. Showing the last saved information.';
+    } finally {
+        if (request === detailRequest) detailLoading.value = false;
+    }
+}
+
+function closeDetail() {
+    detailRequest++;
+    detailDialog.value?.close();
+    detail.value = null;
+    detailLoading.value = false;
+}
+
+async function copyId() {
+    try {
+        await navigator.clipboard.writeText(detail.value.provider_id || detail.value.id);
+        copied.value = true;
+    } catch {
+        detailWarning.value = 'Could not copy the ID. You can select it in the heading.';
+    }
+}
+
+function formatDate(value) {
+    return value ? new Date(value).toLocaleString() : '—';
+}
+
+function tokenRows(usage) {
+    if (!usage) return [];
+    return [
+        ['Input text tokens', usage.input_text_tokens],
+        ['Input image tokens', usage.input_image_tokens],
+        ['Output tokens', usage.output_tokens],
+        ['Reasoning tokens', usage.reasoning_tokens],
+        ['Total', usage.total_tokens ?? ['input_text_tokens', 'input_image_tokens', 'output_tokens', 'reasoning_tokens']
+            .reduce((sum, key) => sum + Number(usage[key] || 0), 0)],
+    ].filter(([, value]) => value !== null && value !== undefined);
+}
+
+function statusLabel(status) {
+    return status === 'submitting' ? 'Submitting' : status.charAt(0).toUpperCase() + status.slice(1);
+}
 
 function submit() {
     if (sending.value || !estimate.value) return;
@@ -110,17 +193,81 @@ function money(value) { return value ? `$${String(value).replace(/0+$/, '').repl
                     <p v-if="!pricing" class="error">Couldn’t load Pixelforge pricing. Refresh to try again.</p>
                 </section>
                 <section class="history panel">
-                    <div class="section-heading"><div><p class="eyebrow">02 / YOUR LIBRARY</p><h2>Recent creations <span class="count">{{ generations.length }}</span></h2></div><span class="library-icon">▧</span></div>
-                    <div v-if="!generations.length" class="empty-state"><div class="empty-mark">✳</div><h3>Your canvas is waiting</h3><p>Start with a prompt. Your generations will show up here as they progress.</p></div>
-                    <article v-for="item in generations" :key="item.id" class="generation-row">
-                        <div class="thumb" :class="{ failed: item.status === 'failed' }"><img v-if="item.image_url" :src="item.image_url" :alt="item.prompt"><span v-else>{{ item.status === 'failed' ? '×' : '✳' }}</span></div>
-                        <div class="generation-info"><p class="generation-prompt">{{ item.prompt }}</p><div class="generation-meta"><span class="status" :class="item.status"><i></i>{{ item.status }}</span><span>{{ item.quality }} · {{ item.size }}</span></div><p v-if="item.error_message" class="error inline-error">{{ item.error_message }}</p></div>
-                        <div class="generation-cost"><span>{{ item.user_charge ? money(item.user_charge) : item.status === 'failed' ? '$0.00' : 'Est. ' + money(item.estimated_charge) }}</span><small>{{ item.user_charge ? 'charged' : 'estimate' }}</small></div>
-                    </article>
+                    <div class="section-heading"><div><p class="eyebrow">02 / YOUR LIBRARY</p><h2>Generations <span class="count">{{ pagination?.total ?? generations.length }}</span></h2><p class="library-description">Browse your creations and view generation details.</p></div><span class="library-icon">▧</span></div>
+                    <div class="status-filters" aria-label="Filter generations by status">
+                        <button v-for="option in filters" :key="option" type="button" :class="{ selected: filter === option }"
+                            :aria-pressed="filter === option" @click="browse(option)">{{ statusLabel(option) }}</button>
+                    </div>
+                    <div v-if="!filteredGenerations.length" class="empty-state">
+                        <div class="empty-mark">✳</div>
+                        <h3>{{ generations.length ? 'No matching generations' : 'Your canvas is waiting' }}</h3>
+                        <p>{{ generations.length ? 'Choose another status to see more creations.' : 'Start with a prompt. Your generations will show up here as they progress.' }}</p>
+                    </div>
+                    <div v-else class="generation-grid">
+                        <button v-for="item in filteredGenerations" :key="item.id" type="button" class="generation-card" @click="openDetail(item)">
+                            <div class="card-image" :class="item.status">
+                                <img v-if="refreshedImages[item.id] || item.image_url" :src="refreshedImages[item.id] || item.image_url" :alt="item.prompt" loading="lazy">
+                                <span v-else aria-hidden="true">{{ item.status === 'failed' ? '×' : '✳' }}</span>
+                            </div>
+                            <div class="card-body">
+                                <p class="card-prompt">{{ item.prompt }}</p>
+                                <div class="card-meta"><span class="status-pill" :class="item.status">{{ statusLabel(item.status) }}</span><span>{{ item.size }} · {{ item.quality }}</span></div>
+                                <p class="card-cost">{{ item.status === 'failed' ? '$0 · no charge' : item.user_charge ? money(item.user_charge) + ' charged' : 'Est. ' + money(item.estimated_charge) }}</p>
+                            </div>
+                        </button>
+                    </div>
+                    <div v-if="pagination?.last_page > 1" class="pagination-controls">
+                        <button type="button" :disabled="pagination.current_page <= 1" @click="browse(filter, pagination.current_page - 1)">Previous</button>
+                        <span>Page {{ pagination.current_page }} of {{ pagination.last_page }}</span>
+                        <button type="button" :disabled="pagination.current_page >= pagination.last_page" @click="browse(filter, pagination.current_page + 1)">Next</button>
+                    </div>
                     <div class="history-foot"><span>Costs are calculated from completed generations.</span><span>↻ Updates automatically</span></div>
                 </section>
             </div>
             <footer>PIXELFORGE IMAGE STUDIO <span>·</span> BUILT WITH CARE</footer>
         </main>
+        <dialog ref="detailDialog" class="detail-dialog" aria-labelledby="detail-title" @cancel.prevent="closeDetail" @click.self="closeDetail">
+            <div v-if="detail" class="detail-content">
+                <header class="detail-header">
+                    <div><p class="eyebrow">GENERATION DETAILS</p><h2 id="detail-title">{{ detail.provider_id || detail.id }}</h2></div>
+                    <button type="button" class="copy-detail" @click="copyId">{{ copied ? 'Copied' : 'Copy ID' }}</button>
+                    <button type="button" class="close-detail" aria-label="Close generation details" @click="closeDetail">×</button>
+                </header>
+                <div class="detail-layout">
+                    <div class="detail-image">
+                        <img v-if="detail.image_url" :src="detail.image_url" :alt="detail.prompt">
+                        <span v-else>{{ detail.status === 'failed' ? 'No image available' : 'Image will appear when ready' }}</span>
+                    </div>
+                    <div class="detail-data">
+                        <span class="status-pill" :class="detail.status">{{ statusLabel(detail.status) }}</span>
+                        <a v-if="detail.image_url" class="image-link" :href="detail.image_url" target="_blank" rel="noopener noreferrer">Open image ↗</a>
+                        <p v-if="detailLoading" class="detail-note">Refreshing details…</p>
+                        <p v-if="detailWarning" class="error">{{ detailWarning }}</p>
+                        <dl>
+                            <div class="detail-wide"><dt>Prompt</dt><dd>{{ detail.prompt }}</dd></div>
+                            <div><dt>Size</dt><dd>{{ detail.size }}</dd></div>
+                            <div><dt>Quality</dt><dd>{{ detail.quality }}</dd></div>
+                            <div><dt>Created</dt><dd>{{ formatDate(detail.created_at) }}</dd></div>
+                            <div><dt>Completed</dt><dd>{{ formatDate(detail.completed_at) }}</dd></div>
+                            <div><dt>Estimated charge</dt><dd>{{ money(detail.estimated_charge) }}</dd></div>
+                            <div><dt>Actual charge</dt><dd>{{ money(detail.user_charge) }}</dd></div>
+                            <div><dt>Provider cost</dt><dd>{{ money(detail.provider_cost) }}</dd></div>
+                            <div v-if="detail.image_url_expires_at"><dt>Image URL expires</dt><dd>{{ formatDate(detail.image_url_expires_at) }}</dd></div>
+                            <div class="detail-wide"><dt>Local ID</dt><dd class="mono">{{ detail.id }}</dd></div>
+                            <div v-if="detail.reference_images?.length" class="detail-wide"><dt>Reference images</dt><dd v-for="url in detail.reference_images" :key="url">{{ url }}</dd></div>
+                            <div v-if="detail.error_message" class="detail-wide"><dt>Error</dt><dd class="error">{{ detail.error_code }} {{ detail.error_message }}</dd></div>
+                        </dl>
+                        <div v-if="tokenRows(detail.usage).length" class="token-usage">
+                            <h3>Token usage</h3>
+                            <div v-for="[label, value] in tokenRows(detail.usage)" :key="label"><span>{{ label }}</span><strong>{{ value }}</strong></div>
+                        </div>
+                        <div v-if="detail.rates" class="token-usage">
+                            <h3>Rates per million tokens</h3>
+                            <div v-for="(value, label) in detail.rates" :key="label"><span>{{ String(label).replaceAll('_', ' ') }}</span><strong>{{ '$' + value }}</strong></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </dialog>
     </div>
 </template>

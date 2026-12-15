@@ -40,7 +40,7 @@ final class PixelforgeWebhookTest extends TestCase
         $this->sendSignedEvent($payload)->assertNoContent();
 
         $generation->refresh();
-        self::assertSame('succeeded', $generation->status);
+        self::assertSame('succeeded', $generation->status->value);
         self::assertSame('provider_123', $generation->provider_id);
         self::assertSame(150, $generation->provider_cost_nanos);
         self::assertSame(18_750, $generation->user_charge_picos);
@@ -81,7 +81,7 @@ final class PixelforgeWebhookTest extends TestCase
         $this->sendSignedEvent($payload)->assertNoContent();
 
         $generation->refresh();
-        self::assertSame('failed', $generation->status);
+        self::assertSame('failed', $generation->status->value);
         self::assertSame(0, $generation->provider_cost_nanos);
         self::assertSame(0, $generation->user_charge_picos);
         self::assertSame('content_policy_violation', $generation->error_code);
@@ -105,7 +105,7 @@ final class PixelforgeWebhookTest extends TestCase
         $this->sendSignedEvent($payload)->assertNoContent();
 
         $generation->refresh();
-        self::assertSame('succeeded', $generation->status);
+        self::assertSame('succeeded', $generation->status->value);
         self::assertSame(150, $generation->provider_cost_nanos);
         self::assertSame(18_750, $generation->user_charge_picos);
     }

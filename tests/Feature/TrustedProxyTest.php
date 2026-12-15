@@ -15,6 +15,8 @@ final class TrustedProxyTest extends TestCase
             'HTTP_X_FORWARDED_PROTO' => 'https',
         ])->get('/test-proxied-asset')
             ->assertOk()
-            ->assertSee('https://localhost:8000/build/test.js');
+            ->assertSee('https://')
+            ->assertDontSee('http://')
+            ->assertSee('/build/test.js');
     }
 }

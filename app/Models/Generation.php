@@ -2,11 +2,17 @@
 
 namespace App\Models;
 
+use App\Enums\GenerationStatus;
 use App\Services\Money;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Str;
 use Shamaseen\Repository\Utility\Model;
 
+/**
+ * @property GenerationStatus $status
+ * @property \Illuminate\Support\Carbon|null $image_url_expires_at
+ * @property \Illuminate\Support\Carbon|null $completed_at
+ */
 class Generation extends Model
 {
     public $incrementing = false;
@@ -18,6 +24,7 @@ class Generation extends Model
     protected function casts(): array
     {
         return [
+            'status' => GenerationStatus::class,
             'reference_images' => 'array', 'rates' => 'array', 'usage' => 'array',
             'image_url_expires_at' => 'datetime', 'completed_at' => 'datetime',
             'last_polled_at' => 'datetime',

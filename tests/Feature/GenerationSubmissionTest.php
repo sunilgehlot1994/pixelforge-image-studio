@@ -30,7 +30,7 @@ final class GenerationSubmissionTest extends TestCase
         self::assertSame($key, $generation->id);
         self::assertSame($user->id, $generation->user_id);
         self::assertSame('gen_123', $generation->provider_id);
-        self::assertSame('queued', $generation->status);
+        self::assertSame('queued', $generation->status->value);
         self::assertSame(240, $generation->estimated_provider_nanos);
 
         Http::assertSentCount(3);
@@ -85,7 +85,7 @@ final class GenerationSubmissionTest extends TestCase
             ->assertRedirect('/studio')->assertSessionHas('error');
 
         $generation = Generation::firstOrFail();
-        self::assertSame('failed', $generation->status);
+        self::assertSame('failed', $generation->status->value);
         self::assertSame(0, $generation->provider_cost_nanos);
         self::assertSame(0, $generation->user_charge_picos);
         self::assertSame('validation_failed', $generation->error_code);

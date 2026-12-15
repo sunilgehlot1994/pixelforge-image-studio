@@ -15,6 +15,7 @@ Route::middleware('guest')->group(function () {
 Route::post('/webhooks/pixelforge', PixelforgeWebhookController::class)->name('webhooks.pixelforge');
 Route::middleware('auth')->group(function () {
     Route::get('/studio', [GenerationController::class, 'index'])->name('studio');
+    Route::get('/generations/{id}', [GenerationController::class, 'show'])->whereUuid('id')->name('generations.show');
     Route::post('/generations', [GenerationController::class, 'store'])->middleware('throttle:10,1')->name('generations.store');
     Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 });
