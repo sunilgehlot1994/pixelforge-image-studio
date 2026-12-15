@@ -8,6 +8,7 @@ use App\Models\PixelforgeEvent;
 use App\Repositories\GenerationRepository;
 use App\Services\Money;
 use App\Services\PixelforgeClient;
+use App\Services\WalletService;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\RequestException;
@@ -62,7 +63,7 @@ class GenerationController
         ]);
     }
 
-    public function store(Request $request, PixelforgeClient $client, GenerationRepository $generations): RedirectResponse
+    public function store(Request $request, PixelforgeClient $client, GenerationRepository $generations, WalletService $wallet): RedirectResponse
     {
         $data = $request->validate([
             'prompt' => ['required', 'string', 'max:4000'],
@@ -73,10 +74,16 @@ class GenerationController
             'request_key' => ['required', 'uuid'],
         ]);
 
-        $prices = $client->pricing();
+        try {
+            $prices = $client->pricing();
+        } catch (\Throwable $e) {
+            report($e);
+
+            return back()->with('error', 'Pixelforge pricing is unavailable. Please try again shortly.');
+        }
         $rates = $prices['rates'];
         $tokens = $prices['tokens'];
-        $textTokens = (int) ceil(mb_strlen($data['prompt']) / 4);
+        $textTokens = (int) ceil(mb_strlen($data['prompt']) / ($tokens['characters_per_text_token'] ?? 4));
         $reasoning = $tokens['reasoning'][$data['quality']];
         $output = $tokens['output'][$data['quality']][$data['size']];
         $usageEstimate = [
@@ -106,6 +113,12 @@ class GenerationController
             return redirect('/studio');
         }
 
+        $maximumUsage = [...$usageEstimate, 'reasoning_tokens' => (int) $reasoning['max']];
+        $reservation = Money::providerNanos($maximumUsage, $rates) * 125;
+        if (! $wallet->reserve($generation, $reservation)) {
+            return back()->with('error', 'Not enough available credits. Buy credits or choose a smaller image.');
+        }
+
         try {
             $response = $client->create([
                 'prompt' => $data['prompt'], 'size' => $data['size'], 'quality' => $data['quality'],
@@ -133,10 +146,15 @@ class GenerationController
             $generation->refresh();
             $code = $e->response->json('error.code');
             if (! $generation->provider_id && in_array($code, $rejectedCodes, true)) {
-                $generation->update([
-                    'status' => 'failed', 'provider_cost_nanos' => 0, 'user_charge_picos' => 0,
-                    'error_code' => $code, 'error_message' => 'Pixelforge did not accept this request. No charge was applied.',
-                ]);
+                DB::transaction(function () use ($generation, $code, $wallet) {
+                    $locked = Generation::query()->lockForUpdate()->findOrFail($generation->id);
+                    if (! $locked->provider_id) {
+                        $wallet->finish($locked, [
+                            'status' => 'failed', 'provider_cost_nanos' => 0, 'user_charge_picos' => 0,
+                            'error_code' => $code, 'error_message' => 'Pixelforge did not accept this request. No charge was applied.',
+                        ]);
+                    }
+                });
             }
 
             $retryAfter = (int) $e->response->header('Retry-After');
@@ -196,7 +214,15 @@ class GenerationController
 
     private function applySnapshot(Generation $generation, array $item): void
     {
-        $generation->refresh();
+        DB::transaction(function () use ($generation, $item) {
+            $locked = Generation::query()->lockForUpdate()->findOrFail($generation->id);
+            $this->applyLockedSnapshot($locked, $item);
+            $generation->refresh();
+        });
+    }
+
+    private function applyLockedSnapshot(Generation $generation, array $item): void
+    {
         $status = $item['status'] ?? null;
         if ($generation->status->isTerminal()) {
             return;
@@ -224,6 +250,6 @@ class GenerationController
                 'error_code' => $item['error']['code'] ?? 'generation_failed',
                 'error_message' => $item['error']['message'] ?? 'Generation failed. No charge was applied.'];
         }
-        $generation->update($fields);
+        resolve(WalletService::class)->finish($generation, $fields);
     }
 }

@@ -37,7 +37,10 @@ class HandleInertiaRequests extends Middleware
     {
         return [
             ...parent::share($request),
-            'auth' => ['user' => $request->user()?->only('id', 'name', 'email')],
+            'auth' => ['user' => $request->user() ? [
+                ...$request->user()->only('id', 'name', 'email', 'is_admin'),
+                'available_credit' => $request->user()->availableCredit(),
+            ] : null],
             'flash' => [
                 'error' => fn() => $request->session()->get('error'),
                 'retry_same_key' => fn() => $request->session()->get('retry_same_key', false),

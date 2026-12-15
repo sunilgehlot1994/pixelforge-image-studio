@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\PixelforgeEvent;
 use App\Repositories\GenerationRepository;
 use App\Services\Money;
+use App\Services\WalletService;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
@@ -74,7 +75,7 @@ class PixelforgeWebhookController
                         'error_code' => $item['error']['code'] ?? 'generation_failed',
                         'error_message' => $item['error']['message'] ?? 'Generation failed. No charge was applied.'];
                 }
-                $generation->update($fields);
+                resolve(WalletService::class)->finish($generation, $fields);
             }
         } elseif ($status === 'processing' && $generation->status->canStartProcessing()) {
             $generation->update(['provider_id' => $item['id'] ?? $generation->provider_id, 'status' => 'processing']);

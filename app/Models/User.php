@@ -3,6 +3,7 @@
 namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
+use App\Services\Money;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
@@ -25,6 +26,11 @@ class User extends Authenticatable
         return $this->hasMany(Generation::class);
     }
 
+    public function availableCredit(): string
+    {
+        return Money::formatUnits($this->balance_units - $this->reserved_units);
+    }
+
     /**
      * Get the attributes that should be cast.
      *
@@ -34,6 +40,7 @@ class User extends Authenticatable
     {
         return [
             'email_verified_at' => 'datetime',
+            'is_admin' => 'boolean', 'balance_units' => 'integer', 'reserved_units' => 'integer',
             'password' => 'hashed',
         ];
     }

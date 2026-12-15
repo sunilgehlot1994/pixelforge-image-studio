@@ -44,7 +44,7 @@ const estimate = computed(() => {
 
 const generations = computed(() => props.generations || []);
 const pending = computed(() => generations.value.some(g => ['submitting', 'queued', 'processing'].includes(g.status)));
-const poll = usePoll(6000, { only: ['generations', 'pagination'], preserveScroll: true }, { autoStart: false });
+const poll = usePoll(6000, { only: ['generations', 'pagination', 'auth'], preserveScroll: true }, { autoStart: false });
 watch(pending, (hasPending) => hasPending ? poll.start() : poll.stop(), { immediate: true });
 
 const filter = computed(() => props.selectedStatus || 'all');
@@ -163,6 +163,26 @@ function submit() {
     });
 }
 function addReference() { if (refs.value.length < 4) refs.value.push(''); }
+const buying = ref(false);
+function buyCredits() {
+    if (buying.value) return;
+    buying.value = true;
+    router.post('/credits/buy', {}, { preserveScroll: true, onFinish: () => { buying.value = false; } });
+}
+function maximumCost() {
+    if (!rates || !tokens || !prompt.value.trim()) return null;
+    const text = Math.ceil([...prompt.value].length / (tokens.characters_per_text_token || 4));
+    const usage = {
+        input_text_tokens: Math.ceil(text * (1 + (tokens.text_token_variance ?? 0.15))),
+        input_image_tokens: refs.value.filter(v => v.trim()).length * tokens.per_reference_image,
+        output_tokens: tokens.output[quality.value][size.value],
+        reasoning_tokens: tokens.reasoning[quality.value].max,
+    };
+    const nanos = Object.entries(usage).reduce((total, [kind, count]) => total + BigInt(count) * cents(rates[kind]) * 10n, 0n);
+    return amount(nanos * 125n);
+}
+const maximum = computed(maximumCost);
+
 function logout() { router.post('/logout'); }
 function money(value) { return value ? `$${String(value).replace(/0+$/, '').replace(/\.$/, '')}` : '—'; }
 </script>
@@ -171,7 +191,13 @@ function money(value) { return value ? `$${String(value).replace(/0+$/, '').repl
     <div class="app-shell">
         <header class="topbar">
             <a class="brand" href="/studio"><span class="brand-mark">F</span> framecraft</a>
-            <div class="top-actions"><span class="user-name">{{ page.props.auth?.user?.name }}</span><button class="text-button" @click="logout">Sign out</button></div>
+            <div class="top-actions">
+                <span class="user-name">{{ page.props.auth?.user?.name }}</span>
+                <span class="wallet-balance">Available ${{ page.props.auth?.user?.available_credit ?? '0' }}</span>
+                <button class="text-button" type="button" :disabled="buying" @click="buyCredits">{{ buying ? 'Adding…' : 'Buy $10 credits' }}</button>
+                <a v-if="page.props.auth?.user?.is_admin" class="text-button" href="/admin/report">Admin report</a>
+                <button class="text-button" @click="logout">Sign out</button>
+            </div>
         </header>
         <main class="content">
             <div class="intro"><div><p class="eyebrow">IDEA TO IMAGE</p><h1>Make your next frame.</h1><p class="muted">Describe what you imagine. We’ll take care of the pixels.</p></div><span class="plan-chip">AI IMAGE STUDIO <i></i></span></div>
@@ -188,7 +214,8 @@ function money(value) { return value ? `$${String(value).replace(/0+$/, '').repl
                     </div>
                     <div class="reference-head"><label class="field-label">Reference images <span class="optional">OPTIONAL · URLS</span></label><button class="text-button" type="button" @click="addReference" :disabled="refs.length >= 4 || retrySameKey">+ Add URL</button></div>
                     <input v-for="(_, i) in refs" :key="i" v-model="refs[i]" :disabled="retrySameKey" class="reference-input" type="url" placeholder="https://example.com/image.jpg">
-                    <div class="price-box"><div><span class="field-label">Estimated total</span><div class="price">{{ estimate || '—' }} <span>USD</span></div><span class="price-note">Includes a 25% service markup · final price uses actual token usage</span></div><span class="price-icon">↗</span></div>
+                    <div class="price-box"><div><span class="field-label">Estimated total</span><div class="price">{{ estimate || '—' }} <span>USD</span></div><span class="price-note">Includes a 25% service markup · final price uses actual token usage</span>
+                        <span v-if="maximum" class="price-note">Maximum reservation {{ maximum }} · unused credits are released</span></div><span class="price-icon">↗</span></div>
                     <button class="button primary full generate" :disabled="!estimate || sending || retryAfter > 0" @click="submit">{{ sending ? 'Sending your request…' : retryAfter > 0 ? `Retry in ${retryAfter}s` : retrySameKey ? 'Retry same request' : 'Generate image' }} <span>↗</span></button>
                     <p v-if="!pricing" class="error">Couldn’t load Pixelforge pricing. Refresh to try again.</p>
                 </section>

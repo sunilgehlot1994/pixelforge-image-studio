@@ -25,6 +25,7 @@ class Generation extends Model
     {
         return [
             'status' => GenerationStatus::class,
+            'reserved_units' => 'integer',
             'reference_images' => 'array', 'rates' => 'array', 'usage' => 'array',
             'image_url_expires_at' => 'datetime', 'completed_at' => 'datetime',
             'last_polled_at' => 'datetime',
@@ -36,6 +37,7 @@ class Generation extends Model
         static::creating(fn(self $generation) => $generation->id ??= (string) Str::uuid());
     }
 
+    /** @return BelongsTo<User, $this> */
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);

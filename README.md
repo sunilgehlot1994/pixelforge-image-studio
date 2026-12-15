@@ -113,3 +113,11 @@ Try prompts containing `[succeed]`, `[fail]`, `[slow]`, and `[duplicate]`. Pixel
 ## Deployment
 
 Configure `APP_KEY`, a PostgreSQL connection, the Pixelforge API key, and webhook secret in the host's secret manager. Build frontend assets with `npm ci && npm run build`, run `php artisan migrate --force` during release, and serve the app over HTTPS. Configure the deployed Pixelforge key to send webhooks to the public `/webhooks/pixelforge` route.
+
+## Credits and admin reporting
+
+Users can add $10 of simulated credits in the studio. The server reserves the maximum estimated charge before submission, settles the actual charge on success and releases the reservation on failure. Run migrations after updating the app.
+
+To grant an existing, verified operator access to the admin report, run `php artisan app:grant-admin operator@example.com` on the server. The report at `/admin/report` compares local daily costs with `GET /v1/usage` for the configured Pixelforge key. Use separate keys per environment.
+
+See the [interview and demo guide](docs/INTERVIEW_GUIDE.md) for the architecture, commands, money calculations and demonstration script. A presentation-ready [Word guide](docs/Framecraft-Interview-Guide.docx) is also included.

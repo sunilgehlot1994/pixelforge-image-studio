@@ -14,6 +14,15 @@ final class Money
         return $cents * 10;
     }
 
+    public static function parseNanos(string $usd): int
+    {
+        if (! preg_match('/^(\d+)(?:\.(\d{1,9}))?$/', $usd, $matches)) {
+            throw new \InvalidArgumentException('Invalid USD amount.');
+        }
+
+        return ((int) $matches[1] * 1_000_000_000) + (int) str_pad($matches[2] ?? '', 9, '0');
+    }
+
     public static function formatNanos(int $nanos): string
     {
         return self::formatScaled($nanos, 9);
@@ -22,6 +31,12 @@ final class Money
     public static function formatPicos(int $picos): string
     {
         return self::formatScaled($picos, 11);
+    }
+
+    // One credit unit is 10^-11 USD, the precision required by the 25% markup.
+    public static function formatUnits(int $units): string
+    {
+        return ($units < 0 ? '-' : '') . self::formatPicos(abs($units));
     }
 
     private static function formatScaled(int $amount, int $scale): string
