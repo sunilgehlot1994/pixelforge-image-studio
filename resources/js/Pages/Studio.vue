@@ -1,6 +1,7 @@
 <script setup>
 import { computed, nextTick, ref, watch } from 'vue';
 import { router, usePage, usePoll } from '@inertiajs/vue3';
+import { formatUsd as money } from '../money.js';
 
 const props = defineProps({ pricing: Object, generations: Array, statusFilters: Array, selectedStatus: String, pagination: Object });
 const page = usePage();
@@ -184,7 +185,6 @@ function maximumCost() {
 const maximum = computed(maximumCost);
 
 function logout() { router.post('/logout'); }
-function money(value) { return value ? `$${String(value).replace(/0+$/, '').replace(/\.$/, '')}` : '—'; }
 </script>
 
 <template>
@@ -193,7 +193,7 @@ function money(value) { return value ? `$${String(value).replace(/0+$/, '').repl
             <a class="brand" href="/studio"><span class="brand-mark">F</span> framecraft</a>
             <div class="top-actions">
                 <span class="user-name">{{ page.props.auth?.user?.name }}</span>
-                <span class="wallet-balance">Available ${{ page.props.auth?.user?.available_credit ?? '0' }}</span>
+                <span class="wallet-balance">Available {{ money(page.props.auth?.user?.available_credit ?? '0') }}</span>
                 <button class="text-button" type="button" :disabled="buying" @click="buyCredits">{{ buying ? 'Adding…' : 'Buy $10 credits' }}</button>
                 <a v-if="page.props.auth?.user?.is_admin" class="text-button" href="/admin/report">Admin report</a>
                 <button class="text-button" @click="logout">Sign out</button>

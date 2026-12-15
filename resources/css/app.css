@@ -23,7 +23,7 @@
 .status-pill.succeeded{background:#e0f4eb;color:#167454}
 .status-pill.failed{background:#fce9e8;color:#aa4742}
 .card-cost{font-size:11px;color:#686e79;margin:8px 0 0}
-.detail-dialog{border:1px solid #e5e7eb;border-radius:18px;padding:0;width:min(920px,calc(100% - 28px));max-height:90vh;background:#fff;color:#17202a;box-shadow:0 20px 80px #19152d40}
+.detail-dialog{position:fixed;inset:0;margin:auto;border:1px solid #e5e7eb;border-radius:18px;padding:0;width:min(920px,calc(100% - 28px));max-height:90vh;max-height:90dvh;overflow:auto;background:#fff;color:#17202a;box-shadow:0 20px 80px #19152d40}
 .detail-dialog::backdrop{background:#19172988}
 .detail-content{padding:clamp(18px,3vw,32px)}
 .detail-header{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:20px}

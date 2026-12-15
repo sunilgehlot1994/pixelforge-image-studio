@@ -1,6 +1,7 @@
 <script setup>
 import { ref } from 'vue';
 import { router } from '@inertiajs/vue3';
+import { formatUsd } from '../money.js';
 
 const props = defineProps({ dates: Object, days: Array, providerAvailable: Boolean });
 const start = ref(props.dates.start_date);
@@ -29,18 +30,18 @@ function apply() {
             <section v-for="day in [...days].reverse()" :key="day.date" class="panel report-day">
                 <h2>{{ day.date }} <small>UTC</small></h2>
                 <div class="report-metrics">
-                    <div><span>Credit spend</span><strong>${{ day.credit_spend }}</strong></div>
-                    <div><span>Local provider cost</span><strong>${{ day.local_cost }}</strong></div>
-                    <div><span>Pixelforge cost</span><strong>{{ day.provider_cost === null ? 'Unavailable' : '$' + day.provider_cost }}</strong></div>
-                    <div><span>Profit</span><strong>${{ day.profit }}</strong></div>
-                    <div><span>Local − provider</span><strong>{{ day.difference === null ? '—' : '$' + day.difference }}</strong></div>
+                    <div><span>Credit spend</span><strong>{{ formatUsd(day.credit_spend) }}</strong></div>
+                    <div><span>Local provider cost</span><strong>{{ formatUsd(day.local_cost) }}</strong></div>
+                    <div><span>Pixelforge cost</span><strong>{{ day.provider_cost === null ? 'Unavailable' : formatUsd(day.provider_cost) }}</strong></div>
+                    <div><span>Profit</span><strong>{{ formatUsd(day.profit) }}</strong></div>
+                    <div><span>Local − provider</span><strong>{{ formatUsd(day.difference) }}</strong></div>
                 </div>
                 <div class="report-table-wrap">
                     <table v-if="day.users.length">
                         <thead><tr><th>User</th><th>Images</th><th>Credit spend</th><th>Local cost</th><th>Profit</th></tr></thead>
                         <tbody><tr v-for="user in day.users" :key="user.email">
                             <td>{{ user.user }} <small>{{ user.email }}</small></td><td>{{ user.count }}</td>
-                            <td>${{ user.credit_spend }}</td><td>${{ user.provider_cost }}</td><td>${{ user.profit }}</td>
+                            <td>{{ formatUsd(user.credit_spend) }}</td><td>{{ formatUsd(user.provider_cost) }}</td><td>{{ formatUsd(user.profit) }}</td>
                         </tr></tbody>
                     </table>
                     <p v-else class="muted">No completed generations recorded locally.</p>
