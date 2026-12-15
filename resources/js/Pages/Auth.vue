@@ -18,7 +18,7 @@ const form = useForm({ name: '', email: '', password: '', password_confirmation:
                 <label>Email<input v-model="form.email" type="email" autocomplete="email" required></label>
                 <label>Password<input v-model="form.password" type="password" :autocomplete="register ? 'new-password' : 'current-password'" required></label>
                 <label v-if="register">Confirm password<input v-model="form.password_confirmation" type="password" autocomplete="new-password" required></label>
-                <p v-for="message in form.errors" class="error">{{ message }}</p>
+                <p v-for="(message, field) in form.errors" :key="field" class="error">{{ message }}</p>
                 <button class="button primary full" :disabled="form.processing">{{ form.processing ? 'Please wait…' : register ? 'Create account' : 'Sign in' }}</button>
             </form>
             <p class="auth-switch">{{ register ? 'Already have an account?' : 'New here?' }} <a :href="register ? '/login' : '/register'">{{ register ? 'Sign in' : 'Create an account' }}</a></p>

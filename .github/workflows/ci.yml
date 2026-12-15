@@ -99,5 +99,11 @@ jobs:
       - name: Install npm dependencies
         run: npm ci
 
+      - name: Run ESLint
+        run: npm run lint
+
+      - name: Run frontend tests
+        run: npm run test:frontend
+
       - name: Build frontend assets
         run: npm run build

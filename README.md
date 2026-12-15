@@ -147,7 +147,7 @@ Inside the container, run migrations if they have not already run, then grant ac
 
 ```sh
 php artisan migrate --force
-php artisan app:grant-admin operator@example.com
+php artisan app:grant-admin admin@framecraft.com
 exit
 ```
 
