@@ -75,9 +75,16 @@ In a second terminal, start Laravel:
 php artisan serve
 ```
 
-Set `PIXELFORGE_API_KEY` and `PIXELFORGE_WEBHOOK_SECRET` in `.env`. Keep `.env` private and never commit provider credentials. Use a separate Pixelforge key for local development and deployment.
+### Pixelforge environments
 
-Pixelforge needs a publicly reachable webhook. Expose the local server through a secure tunnel and configure the Pixelforge key's webhook URL as `https://YOUR-TUNNEL/webhooks/pixelforge`. For deployment, use `https://YOUR-DOMAIN/webhooks/pixelforge`.
+Create a separate API key in the [Pixelforge dashboard](https://pixelforge.promptedit.dev/api-keys) for each environment. Configure each key's webhook URL in the dashboard and use the signing secret associated with that same key.
+
+| Environment | Webhook URL | Where to store credentials |
+| --- | --- | --- |
+| Local | `https://YOUR-TUNNEL/webhooks/pixelforge` | Local `.env` |
+| Railway | `https://pixelforge-image-studio-production.up.railway.app/webhooks/pixelforge` | Railway service variables |
+
+Set `PIXELFORGE_API_KEY` and `PIXELFORGE_WEBHOOK_SECRET` in each environment. Expose the local server with a secure tunnel for local webhook deliveries and update the local key's URL when the tunnel changes. Keep `.env` private and never commit credentials. Pixelforge reports usage separately for each key, so keep the production key exclusive to the deployed app.
 
 ## Quality checks and tests
 
@@ -100,6 +107,8 @@ Tests are organized into `tests/Unit` for isolated calculations and `tests/Featu
 ## Assessment scenarios
 
 Try prompts containing `[succeed]`, `[fail]`, `[slow]`, and `[duplicate]`. Pixelforge also documents `[blocked]` and `[overloaded]` for rejection handling.
+
+`tests/Feature/PixelforgeScenarioTest.php` simulates provider responses and signed webhook deliveries. It checks rejection costs and retry timing, slow state transitions, failed generations, duplicate deliveries, and late processing events. Run it with `php artisan test --filter=PixelforgeScenarioTest`. These tests use HTTP fakes and do not verify live delivery. For a live check, submit the keywords in the studio and inspect delivery attempts in Pixelforge's webhook dashboard.
 
 ## Deployment
 
