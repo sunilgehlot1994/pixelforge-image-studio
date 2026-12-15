@@ -120,4 +120,35 @@ Users can add $10 of simulated credits in the studio. The server reserves the ma
 
 To grant an existing, verified operator access to the admin report, run `php artisan app:grant-admin operator@example.com` on the server. The report at `/admin/report` compares local daily costs with `GET /v1/usage` for the configured Pixelforge key. Use separate keys per environment.
 
-See the [interview and demo guide](docs/INTERVIEW_GUIDE.md) for the architecture, commands, money calculations and demonstration script. A presentation-ready [Word guide](docs/Framecraft-Interview-Guide.docx) is also included.
+### Grant admin access on Railway
+
+Register an account on the deployed app first. Install the Railway CLI and log in from your local terminal, then link the project.
+
+```sh
+railway login
+railway link
+railway status
+```
+
+Select the production environment and the application service. If you need a dedicated SSH key, create one locally and register its public key with Railway. Choose a new filename if this one already exists, and set a passphrase when prompted.
+
+```sh
+ssh-keygen -t ed25519 -C "framecraft-railway" -f ~/.ssh/id_ed25519_framecraft
+railway ssh keys add --key ~/.ssh/id_ed25519_framecraft.pub --name "framecraft-railway"
+```
+
+Connect to the deployed application container, adjusting the service name if needed.
+
+```sh
+railway ssh --service pixelforge-image-studio --environment production -i ~/.ssh/id_ed25519_framecraft
+```
+
+Inside the container, run migrations if they have not already run, then grant access to the email registered on the deployed app.
+
+```sh
+php artisan migrate --force
+php artisan app:grant-admin operator@example.com
+exit
+```
+
+Sign in with that account and open `/admin/report`. The grant is stored in the production database. Keep private SSH keys and credentials out of the repository.
